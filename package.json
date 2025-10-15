@@ -1,0 +1,47 @@
+{
+  "name": "supabase-auth-migration",
+  "version": "1.0.0",
+  "author": "Kai Firschau <kai@onino.io>",
+  "description": "Migrate authentication users (with passwords and OAuth identities) between Supabase projects using direct database access",
+  "main": "dist/migrate-supabase-auth.js",
+  "type": "module",
+  "scripts": {
+    "migrate": "tsx src/migrate-supabase-auth.ts",
+    "build": "tsc",
+    "start": "node dist/migrate-supabase-auth.js"
+  },
+  "keywords": [
+    "supabase",
+    "migration",
+    "auth",
+    "authentication",
+    "database",
+    "postgres",
+    "user-migration",
+    "oauth",
+    "password-migration"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YOUR_USERNAME/supabase-auth-migration.git"
+  },
+  "bugs": {
+    "url": "https://github.com/YOUR_USERNAME/supabase-auth-migration/issues"
+  },
+  "homepage": "https://github.com/YOUR_USERNAME/supabase-auth-migration#readme",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.7.2",
+    "@types/pg": "^8.11.10",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "pg": "^8.13.1",
+    "zod": "^4.1.12"
+  }
+}
