@@ -66,15 +66,26 @@ interface AuthIdentityRow {
   [key: string]: any;
 }
 
+/** Helper to properly parse boolean env vars (handles "false", "0", empty, etc) */
+const booleanFromEnv = z
+  .string()
+  .optional()
+  .transform((val) => {
+    if (!val || val === "" || val === "0" || val.toLowerCase() === "false") {
+      return false;
+    }
+    return true;
+  });
+
 /** Runtime-validated configuration derived from environment variables. */
 const EnvSchema = z.object({
   SOURCE_DB_URL: z.string().url(),
   TARGET_DB_URL: z.string().url(),
   BATCH_SIZE: z.coerce.number().int().positive().default(500),
   MATCH_ON: z.enum(["email", "id"]).default("email"),
-  MIGRATE_GOOGLE_IDENTITY: z.coerce.boolean().default(true),
-  MIGRATE_EMAIL_IDENTITY: z.coerce.boolean().default(true),
-  DRY_RUN: z.coerce.boolean().default(false),
+  MIGRATE_GOOGLE_IDENTITY: booleanFromEnv.default(true),
+  MIGRATE_EMAIL_IDENTITY: booleanFromEnv.default(true),
+  DRY_RUN: booleanFromEnv.default(false),
 });
 
 type Env = z.infer<typeof EnvSchema>;
