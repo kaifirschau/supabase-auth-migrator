@@ -77,6 +77,18 @@ const booleanFromEnv = z
     return true;
   });
 
+/** Parse an optional comma-separated list of UUIDs into a string array (or undefined). */
+const optionalIdList = z
+  .string()
+  .optional()
+  .transform((val) => {
+    if (!val || val.trim() === "") return undefined;
+    return val
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  });
+
 /** Runtime-validated configuration derived from environment variables. */
 const EnvSchema = z.object({
   SOURCE_DB_URL: z.string().url(),
@@ -86,6 +98,7 @@ const EnvSchema = z.object({
   MIGRATE_GOOGLE_IDENTITY: booleanFromEnv.default(true),
   MIGRATE_EMAIL_IDENTITY: booleanFromEnv.default(true),
   DRY_RUN: booleanFromEnv.default(false),
+  USER_IDS: optionalIdList,
 });
 
 type Env = z.infer<typeof EnvSchema>;
@@ -151,22 +164,44 @@ function intersectInsertableColumns(
     .map((c) => c.column_name);
 }
 
-/** Count total users on the source. */
-async function countSourceUsers(source: Client): Promise<number> {
+/** Count total users on the source (optionally filtered to a set of IDs). */
+async function countSourceUsers(
+  source: Client,
+  userIds?: string[]
+): Promise<number> {
+  if (userIds?.length) {
+    const { rows } = await source.query<{ n: string }>(
+      `SELECT COUNT(*)::int AS n FROM auth.users WHERE id = ANY($1::uuid[])`,
+      [userIds]
+    );
+    return Number(rows[0]!.n);
+  }
   const { rows } = await source.query<{ n: string }>(
     `SELECT COUNT(*)::int AS n FROM auth.users`
   );
   return Number(rows[0]!.n);
 }
 
-/** Fetch a batch of users with explicit column list. */
+/** Fetch a batch of users with explicit column list (optionally filtered to a set of IDs). */
 async function fetchUserBatch(
   source: Client,
   columns: string[],
   limit: number,
-  offset: number
+  offset: number,
+  userIds?: string[]
 ): Promise<AuthUserRow[]> {
   const colList = columns.map((c) => `"${c}"`).join(", ");
+  if (userIds?.length) {
+    const { rows } = await source.query<AuthUserRow>(
+      `SELECT ${colList}
+       FROM auth.users
+       WHERE id = ANY($3::uuid[])
+       ORDER BY created_at ASC, id ASC
+       LIMIT $1 OFFSET $2`,
+      [limit, offset, userIds]
+    );
+    return rows;
+  }
   const { rows } = await source.query<AuthUserRow>(
     `SELECT ${colList}
      FROM auth.users
@@ -329,7 +364,12 @@ async function main(): Promise<void> {
   console.log("ℹ️  Target auth.instances.id =", targetInstanceId);
 
   // 4) Fetch total and iterate in batches
-  const total = await countSourceUsers(source);
+  const total = await countSourceUsers(source, env.USER_IDS);
+  if (env.USER_IDS) {
+    console.log(
+      `ℹ️  USER_IDS filter active — ${env.USER_IDS.length} IDs specified, ${total} found in source`
+    );
+  }
   console.log(`ℹ️  Source users: ${total} — batch size: ${env.BATCH_SIZE}`);
   if (env.DRY_RUN) console.log("🧪 DRY_RUN = true — no writes will be made.");
 
@@ -353,7 +393,8 @@ async function main(): Promise<void> {
       source,
       userCols,
       env.BATCH_SIZE,
-      offset
+      offset,
+      env.USER_IDS
     );
 
     for (const u of users) {

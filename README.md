@@ -51,6 +51,7 @@ MATCH_ON=email
 MIGRATE_GOOGLE_IDENTITY=true
 MIGRATE_EMAIL_IDENTITY=true
 DRY_RUN=true
+# USER_IDS=uuid-1,uuid-2,uuid-3
 ```
 
 ### Getting Your Connection Strings
@@ -122,6 +123,7 @@ npm run migrate
 | `MIGRATE_GOOGLE_IDENTITY` | `true`     | Migrate Google OAuth identities    |
 | `MIGRATE_EMAIL_IDENTITY`  | `true`     | Migrate email identities           |
 | `DRY_RUN`                 | `false`    | If `true`, no changes are written  |
+| `USER_IDS`                | _(all)_    | Comma-separated user IDs to migrate (omit to migrate all users) |
 
 ## 📝 Example Output
 
@@ -195,6 +197,23 @@ postgresql://postgres:PASSWORD@db.PROJECT_REF.supabase.co:5432/postgres  ❌
 1. Verify your password is correct
 2. Check if your project is active in the dashboard
 3. Check network settings in Supabase
+
+### "Target auth.instances is empty" Error
+
+**Problem:** The target database's `auth.instances` table has no rows. This is common with fresh Supabase projects.
+
+**Solution:** Run this SQL on your **target** database (e.g., via the Supabase SQL Editor):
+
+```sql
+INSERT INTO auth.instances (id, uuid, created_at, updated_at)
+VALUES (
+  '00000000-0000-0000-0000-000000000000',
+  '00000000-0000-0000-0000-000000000000',
+  now(),
+  now()
+)
+ON CONFLICT DO NOTHING;
+```
 
 ### Users Can't Log In After Migration
 
